@@ -169,7 +169,7 @@ func (e *Engine) SaveTape(id, path string) error {
 }
 
 // Check asks a server what is in a tape, and compares.
-func (e *Engine) Check(ctx context.Context, id, path string, shape bool) ([]check.Result, error) {
+func (e *Engine) Check(ctx context.Context, id, path string, shape bool, ignore []string) ([]check.Result, error) {
 	s, err := e.session(id)
 	if err != nil {
 		return nil, err
@@ -184,6 +184,6 @@ func (e *Engine) Check(ctx context.Context, id, path string, shape bool) ([]chec
 		return nil, err
 	}
 	results := []check.Result{}
-	err = check.Run(ctx, s, entries, check.How{Shape: shape}, func(r check.Result) { results = append(results, r) })
+	err = check.Run(ctx, s, entries, check.How{Shape: shape, Ignore: ignore}, func(r check.Result) { results = append(results, r) })
 	return results, err
 }

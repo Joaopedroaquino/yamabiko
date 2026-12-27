@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Group, Panel } from "react-resizable-panels";
 import { write } from "../json";
 import type { Json as Value } from "../types";
-import { check, type Place, useApp } from "./state";
+import { check, useApp } from "./state";
 import { Button, cn, Empty, field, Handle, Problem, Switch } from "./ui";
 import { time, Wire } from "./Wire";
 
@@ -16,6 +16,20 @@ export function TapePage({ path }: { path: string }) {
   if (!tape) return null;
   const server = on.includes(chosen) ? chosen : on[0];
   const [at, name] = (server ?? "\n").split("\n") as [string, string];
+  const run = (ignored: string[]) => void check(path, { path: at, name }, shape, ignored);
+  const pathRow = (field: string, ignored: boolean) => {
+    const action = ignored ? "Restore" : "Ignore";
+    const label = field || "Whole answer";
+    return (
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 font-mono text-xs break-all text-soft">{label}</span>
+        <Button size="small" look="quiet" className="font-sans" disabled={!server || tape.checking} aria-label={`${action} ${label} and check again`}
+          onClick={() => run(ignored ? tape.ignored.filter((p) => p !== field) : [...tape.ignored, field])}>
+          {action} and check
+        </Button>
+      </div>
+    );
+  };
   const count = (v: string) => tape.results?.filter((r) => r.verdict === v).length ?? 0;
   return (
     <Group orientation="horizontal" className="h-full">
@@ -30,11 +44,17 @@ export function TapePage({ path }: { path: string }) {
               <div className="mt-3 flex items-center gap-3">
                 <select aria-label="Server" className={cn(field, "w-auto min-w-32")} value={server} onChange={(e) => setChosen(e.target.value)}>{on.map((k) => <option key={k} value={k}>{k.split("\n")[1]}</option>)}</select>
                 <label className="flex items-center gap-2 text-xs text-soft"><Switch checked={shape} onChange={setShape} label="Only the shape" />Only the shape</label>
-                <Button look="main" className="ml-auto" disabled={tape.checking} onClick={() => void check(path, { path: at, name } satisfies Place, shape)}>{tape.checking ? "Asking…" : "Check"}</Button>
+                <Button look="main" className="ml-auto" disabled={tape.checking} onClick={() => run(tape.ignored)}>{tape.checking ? "Asking…" : "Check"}</Button>
               </div>
             ) : <p className="mt-3 text-xs text-soft">Connect to a server first.</p>}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
+            {tape.ignored.length > 0 && (
+              <div className="border-b border-line px-4 py-2">
+                <h3 className="text-xs font-medium">Ignored paths</h3>
+                <ul>{tape.ignored.map((p) => <li key={p}>{pathRow(p, true)}</li>)}</ul>
+              </div>
+            )}
             {tape.problem && <div className="p-4"><Problem>{tape.problem}</Problem></div>}
             {!tape.results && !tape.problem && <Empty>What changed comes here.</Empty>}
             {tape.results && (
@@ -51,7 +71,8 @@ export function TapePage({ path }: { path: string }) {
                       {r.verdict === "skipped" && <p className="pl-18 text-xs text-soft">A person answered in the middle of this one.</p>}
                       {r.changes?.map((c) => (
                         <div key={c.path} className="words mt-1 pl-18 font-mono text-xs break-all">
-                          <p className="text-soft">{c.path}</p><p><span className="text-soft">was </span>{short(c.was)}</p><p><span className="text-soft">is </span>{short(c.is)}</p>
+                          {pathRow(c.path, false)}
+                          <p><span className="text-soft">was </span>{short(c.was)}</p><p><span className="text-soft">is </span>{short(c.is)}</p>
                         </div>
                       ))}
                     </li>

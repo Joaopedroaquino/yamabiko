@@ -74,6 +74,7 @@ It is also a client, for when you want to do the talking.
 - **A project is a file with `mcpServers`.** Claude Code, Claude Desktop and Cursor already use it, so there is nothing to import. Keep it in your repository, and the team has the same servers.
 - **Each tool becomes a form**, or JSON if you prefer. It says what does not fit the schema, and still lets you send it. A server has to be tested with wrong values too.
 - **Listen to another client** gives you what to paste in it, and opens the tape.
+- **Ignore and check** leaves a changing field out of the comparison. **Restore and check** puts it back. Both ask the server again. The choice lasts until you close the tape.
 - **When a server asks something in the middle of a call**, you get the question.
 - **Secrets stay out of the file.** Write `${API_KEY}`, and the value is kept encrypted on your computer.
 - **It speaks MCP 2026-07-28 and the versions before it**, over standard input and output or HTTP, and logs in with OAuth.

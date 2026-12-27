@@ -64,7 +64,7 @@ export interface Methods {
   closeTape: [{ path: string }, true];
   deleteTape: [{ path: string }, true];
   saveTape: [{ session: string; path?: string }, true];
-  check: [{ session: string; path: string; shape: boolean }, Result[]];
+  check: [{ session: string; path: string; shape: boolean; ignore: string[] }, Result[]];
 }
 
 export interface Events {
