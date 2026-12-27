@@ -29,7 +29,7 @@ export type Tab =
 
 export interface Run { request?: number; since?: number; token?: string; answer?: Answer; problem?: string }
 export interface Draft { value: Dict; text?: string; mode: "form" | "json" }
-export interface Tape { entries: Entry[]; problem?: string; checking?: boolean; results?: Result[] }
+export interface Tape { entries: Entry[]; ignored: string[]; problem?: string; checking?: boolean; results?: Result[] }
 export type Dialog =
   | { type: "server"; path: string; was?: Server }
   | { type: "variables"; place: Place; missing: string[]; then?: () => unknown }
@@ -309,7 +309,7 @@ export async function openTape(path: string | null) {
   if (!get().tabs.some((t) => t.type === "tape" && t.path === path)) {
     try {
       const { header, entries } = await ask("openTape", { path });
-      set((s) => ({ tapes: { ...s.tapes, [path]: { entries } } }));
+      set((s) => ({ tapes: { ...s.tapes, [path]: { entries, ignored: [] } } }));
       return openTab({ id: `tape\n${path}`, type: "tape", path, title: header.name });
     } catch (error) { return orNote(error); }
   }
@@ -335,12 +335,14 @@ export async function deleteTape(path: string) {
   await lookForTapes();
 }
 
-export async function check(path: string, place: Place, shape: boolean) {
+export async function check(path: string, place: Place, shape: boolean, ignored: string[]) {
   const live = get().lives[keyOf(place)];
-  if (live?.status !== "on") return;
-  tape(path, () => ({ checking: true, results: undefined, problem: undefined }));
+  if (live?.status !== "on" || get().tapes[path]?.checking) return;
+  tape(path, () => ({ checking: true, ignored, results: undefined, problem: undefined }));
   try {
-    const results = await ask("check", { session: live.session, path, shape });
+    // The engine takes patterns. A star in a field name is just a star here.
+    const ignore = ignored.map((p) => p.replace(/[\\*?]/g, "\\$&"));
+    const results = await ask("check", { session: live.session, path, shape, ignore });
     tape(path, () => ({ checking: false, results }));
   } catch (error) { tape(path, () => ({ checking: false, problem: say(error) })); }
 }

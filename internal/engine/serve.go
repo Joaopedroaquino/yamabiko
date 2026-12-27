@@ -59,10 +59,11 @@ type (
 		Name string `json:"name"`
 	}
 	inSession struct {
-		Session string `json:"session"`
-		Kind    string `json:"kind"`
-		Path    string `json:"path"`
-		Shape   bool   `json:"shape"`
+		Session string   `json:"session"`
+		Kind    string   `json:"kind"`
+		Path    string   `json:"path"`
+		Shape   bool     `json:"shape"`
+		Ignore  []string `json:"ignore"`
 	}
 	asking struct {
 		Session string          `json:"session"`
@@ -101,7 +102,7 @@ func (e *Engine) methods() map[string]method {
 		"closeTape":  on(func(_ ctx, p where) (any, error) { e.CloseTape(p.Path); return true, nil }),
 		"deleteTape": on(func(_ ctx, p where) (any, error) { return true, e.DeleteTape(p.Path) }),
 		"saveTape":   on(func(_ ctx, p inSession) (any, error) { return true, e.SaveTape(p.Session, p.Path) }),
-		"check":      on(func(c ctx, p inSession) (any, error) { return e.Check(c, p.Session, p.Path, p.Shape) }),
+		"check":      on(func(c ctx, p inSession) (any, error) { return e.Check(c, p.Session, p.Path, p.Shape, p.Ignore) }),
 	}
 }
 
