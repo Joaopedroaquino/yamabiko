@@ -87,6 +87,22 @@ export function start(root: Dict, raw: Json | undefined, needed = true, depth = 
   }
 }
 
+const isNumber = (v: Json | undefined): v is number | bigint => typeof v === "bigint" || Number.isFinite(v);
+
+// Count in the same decimal unit. Dividing 0.3 by 0.1 misses 3, and rounding would lose a long integer.
+function multiple(value: number | bigint, step: number | bigint): boolean {
+  const decimal = (n: number | bigint): [bigint, number] => {
+    if (typeof n === "bigint") return [n, 0];
+    const [digits = "", exponent = "0"] = String(n).split("e");
+    const places = digits.split(".")[1]?.length ?? 0;
+    return [BigInt(digits.replace(".", "")), places - Number(exponent)];
+  };
+  const [a, placesA] = decimal(value);
+  const [b, placesB] = decimal(step);
+  const places = Math.max(placesA, placesB);
+  return (a * 10n ** BigInt(places - placesA)) % (b * 10n ** BigInt(places - placesB)) === 0n;
+}
+
 /** What does not fit, in words. */
 export function problems(root: Dict, raw: Json | undefined, value: Json | undefined, at = ""): string[] {
   const schema = resolve(root, raw);
@@ -96,8 +112,8 @@ export function problems(root: Dict, raw: Json | undefined, value: Json | undefi
   if (options) return options.some((o) => o.value === value) ? [] : [`${name} is not one of the choices`];
   const found: string[] = [];
   const limit = (n: number | bigint, low: Json | undefined, high: Json | undefined, what: string) => {
-    if (typeof low === "number" && n < low) found.push(`${name} has to be at least ${low}${what}`);
-    if (typeof high === "number" && n > high) found.push(`${name} has to be at most ${high}${what}`);
+    if (isNumber(low) && n < low) found.push(`${name} has to be at least ${low}${what}`);
+    if (isNumber(high) && n > high) found.push(`${name} has to be at most ${high}${what}`);
   };
   switch (shapeOf(schema)) {
     case "object":
@@ -115,10 +131,12 @@ export function problems(root: Dict, raw: Json | undefined, value: Json | undefi
       limit(value.length, schema.minLength, schema.maxLength, " characters");
       break;
     case "integer": case "number":
-      if (typeof value === "bigint") { limit(value, schema.minimum, schema.maximum, ""); break; }
-      if (typeof value !== "number") return [`${name} has to be a number`];
-      if (shapeOf(schema) === "integer" && !Number.isInteger(value)) found.push(`${name} has to be a whole number`);
+      if (!isNumber(value)) return [`${name} has to be a number`];
+      if (typeof value === "number" && shapeOf(schema) === "integer" && !Number.isInteger(value)) found.push(`${name} has to be a whole number`);
       limit(value, schema.minimum, schema.maximum, "");
+      if (isNumber(schema.exclusiveMinimum) && value <= schema.exclusiveMinimum) found.push(`${name} has to be more than ${schema.exclusiveMinimum}`);
+      if (isNumber(schema.exclusiveMaximum) && value >= schema.exclusiveMaximum) found.push(`${name} has to be less than ${schema.exclusiveMaximum}`);
+      if (isNumber(schema.multipleOf) && schema.multipleOf > 0 && !multiple(value, schema.multipleOf)) found.push(`${name} has to be a multiple of ${schema.multipleOf}`);
       break;
     case "boolean":
       if (typeof value !== "boolean") return [`${name} has to be yes or no`];
